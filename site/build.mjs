@@ -63,6 +63,8 @@ function page({ path, title, description, body, pageId }) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/cookie-preferences.css">
+<script src="/cookie-preferences.js" defer></script>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
 <body data-page="${pageId}">
@@ -160,5 +162,5 @@ await writeFile(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
 </urlset>
 `)
 await writeFile(`${out}/404.html`, page({ path: '/404.html', pageId: 'missing', title: 'Page not found · Forke Status', description: 'This page does not exist.', body: '  <main><h1 class="page-title">Page not found</h1><p class="page-sub">This page does not exist.</p><a class="back" href="/">← Current status</a></main>' }).replace('<meta name="robots" content="index, follow">', '<meta name="robots" content="noindex">'))
-for (const f of ['style.css', 'app.mjs', 'render.mjs', 'forke-mark.png', 'og.png', 'CNAME']) await copyFile(here(f), `${out}/${f}`)
+for (const f of ['style.css', 'app.mjs', 'render.mjs', 'cookie-preferences.js', 'cookie-preferences.css', 'forke-mark.png', 'og.png', 'CNAME']) await copyFile(here(f), `${out}/${f}`)
 console.log(`built ${out}: ${summary.status}`)
