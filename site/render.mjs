@@ -127,19 +127,21 @@ export function renderSystems(data, offset = 0, now = new Date()) {
     <div class="legend"><span>${fmtDay(keys[0])}</span><span class="keys"><i class="operational"></i>Operational<i class="degraded"></i>Degraded<i class="down"></i>Outage<i class="none"></i>No data</span><span>${offset ? fmtDay(keys.at(-1)) : 'Today'}</span></div></section>`
 }
 
-export function renderMail(m, win = '7d') {
+export const DEFAULT_MAIL_WINDOW = '30d'
+
+export function renderMail(m, win = DEFAULT_MAIL_WINDOW) {
   if (!m?.windows) return ''
-  const w = m.windows[win] || {}
+  const w = m.windows[win]
   const lim = m.limits || {}
-  const btn = (k, label) => `<button type="button" data-window="${k}" aria-pressed="${k === win}">${label}</button>`
+  const btn = (k, label) => `<button type="button" data-window="${k}" aria-pressed="${k === win}"${m.windows[k] ? '' : ' disabled'}>${label}</button>`
   return `<section class="card" id="mail"><div class="card-head"><div><h2>Email delivery</h2><p>Every email sent through Forke Mail, across all accounts, through ${esc(m.infrastructure || 'Amazon SES')}</p></div>
-    <div class="seg">${btn('24h', '24 hours')}${btn('7d', '7 days')}${btn('30d', '30 days')}</div></div>
-    <div class="card-body"><div class="grid">
+    <div class="seg">${btn('24h', '24 hours')}${btn('30d', '30 days')}${btn('90d', '90 days')}${btn('all', 'All time')}</div></div>
+    <div class="card-body">${w ? `<div class="grid">
       <div class="stat"><span>Delivered ${info('Share of sent emails the recipient’s mail server accepted.')}</span><b>${pct(w.delivery_rate)}</b><small>${(w.delivered ?? 0).toLocaleString('en-US')} of ${(w.sent ?? 0).toLocaleString('en-US')} sent</small></div>
       <div class="stat"><span>Typical delivery ${info('Time from handing the email to Amazon SES until the recipient’s server accepts it.')}</span><b>${secs(w.delivery_seconds_p50)}</b><small>95% within ${secs(w.delivery_seconds_p95)}</small></div>
       <div class="stat"><span>Bounce rate ${info('Emails rejected because the address does not exist or cannot receive mail.')}</span><b>${pct(w.bounce_rate)}</b><small>Sending pauses at ${pct(lim.max_bounce_rate, 1)}</small></div>
       <div class="stat"><span>Spam complaints ${info('Recipients who pressed “report spam”.')}</span><b>${pct(w.complaint_rate, 3)}</b><small>Sending pauses at ${pct(lim.max_complaint_rate, 1)}</small></div>
-    </div>
+    </div>` : '<p class="empty">Delivery metrics are unavailable for this period.</p>'}
     <p class="note">Waiting to send right now: <b>${(m.queue?.transactional_queued ?? 0).toLocaleString('en-US')}</b> transactional and <b>${(m.queue?.broadcast_pending ?? 0).toLocaleString('en-US')}</b> broadcast emails.</p></div></section>`
 }
 

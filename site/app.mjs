@@ -8,7 +8,7 @@
  * commercial license from Forke Inc. is strictly prohibited.
  */
 
-import { renderBanner, renderSystems, renderMail, renderIncidents, renderHistory, MAIL } from './render.mjs'
+import { renderBanner, renderSystems, renderMail, renderIncidents, renderHistory, DEFAULT_MAIL_WINDOW, MAIL } from './render.mjs'
 
 const params = new URLSearchParams(location.search)
 const DATA_URL = params.get('data') || 'https://raw.githubusercontent.com/forke-org/forke-status/data/status.json'
@@ -19,7 +19,7 @@ const $ = (s) => document.querySelector(s)
 let data = window.__STATUS__ || null
 let live = null
 let offset = 0
-let win = '7d'
+let win = DEFAULT_MAIL_WINDOW
 
 function merge() {
   if (!data || !live?.components) return data
@@ -72,7 +72,7 @@ document.addEventListener('click', (e) => {
   const shift = e.target.closest('[data-shift]')
   if (shift && !shift.disabled) { offset = Math.max(0, Math.min(11, offset + Number(shift.dataset.shift))); render() }
   const w = e.target.closest('[data-window]')
-  if (w) { win = w.dataset.window; render() }
+  if (w && !w.disabled) { win = w.dataset.window; render() }
   if (e.target.closest('.info')) e.preventDefault()
   if (e.target.closest('[data-open-subscribe]')) { e.preventDefault(); $('#subscribe').showModal(); $('#subscribe input').focus() }
   if (e.target.closest('[data-close]')) $('#subscribe').close()
