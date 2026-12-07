@@ -1,0 +1,22 @@
+name: Verify status site
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build & Error Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and verify Mail ranges
+        run: |
+          node --check site/app.mjs
+          printf '%s\n' '{"version":2,"groups":[],"components":{},"incidents":[],"mail":{"windows":{"24h":{},"30d":{},"90d":{},"all":{}}}}' > "$RUNNER_TEMP/status.json"
+          node site/build.mjs "$RUNNER_TEMP/status.json" "$RUNNER_TEMP/status-site"
+          for range in 24h 30d 90d all; do
+            rg "data-window=\"$range\"" "$RUNNER_TEMP/status-site/index.html" > /dev/null
+          done
+          rg 'data-window="30d" aria-pressed="true"' "$RUNNER_TEMP/status-site/index.html" > /dev/null
