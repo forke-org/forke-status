@@ -17,6 +17,6 @@ jobs:
           printf '%s\n' '{"version":2,"groups":[],"components":{},"incidents":[],"mail":{"windows":{"24h":{},"30d":{},"90d":{},"all":{}}}}' > "$RUNNER_TEMP/status.json"
           node site/build.mjs "$RUNNER_TEMP/status.json" "$RUNNER_TEMP/status-site"
           for range in 24h 30d 90d all; do
-            rg "data-window=\"$range\"" "$RUNNER_TEMP/status-site/index.html" > /dev/null
+            grep -Fq "data-window=\"$range\"" "$RUNNER_TEMP/status-site/index.html"
           done
-          rg 'data-window="30d" aria-pressed="true"' "$RUNNER_TEMP/status-site/index.html" > /dev/null
+          grep -Fq 'data-window="30d" aria-pressed="true"' "$RUNNER_TEMP/status-site/index.html"
