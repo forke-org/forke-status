@@ -11,12 +11,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build and verify Mail ranges
+      - name: Build the site
         run: |
           node --check site/app.mjs
-          printf '%s\n' '{"version":2,"groups":[],"components":{},"incidents":[],"mail":{"windows":{"24h":{},"30d":{},"90d":{},"all":{}}}}' > "$RUNNER_TEMP/status.json"
+          node --check monitor/check.mjs
+          printf '%s\n' '{"version":2,"groups":[],"components":{},"incidents":[]}' > "$RUNNER_TEMP/status.json"
           node site/build.mjs "$RUNNER_TEMP/status.json" "$RUNNER_TEMP/status-site"
-          for range in 24h 30d 90d all; do
-            grep -Fq "data-window=\"$range\"" "$RUNNER_TEMP/status-site/index.html"
-          done
-          grep -Fq 'data-window="30d" aria-pressed="true"' "$RUNNER_TEMP/status-site/index.html"
+          test -s "$RUNNER_TEMP/status-site/index.html"

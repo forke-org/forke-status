@@ -9,7 +9,7 @@
  */
 
 import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises'
-import { renderBanner, renderSystems, renderMail, renderIncidents, renderHistory, summaryText, esc, SITE, MAIL, SUPPORT } from './render.mjs'
+import { renderBanner, renderSystems, renderIncidents, renderHistory, summaryText, esc, SITE, SUPPORT } from './render.mjs'
 
 const [input = 'data/status.json', out = '_site'] = process.argv.slice(2)
 const here = (f) => new URL(f, import.meta.url)
@@ -73,27 +73,16 @@ function page({ path, title, description, body, pageId }) {
     <a class="brand" href="/" aria-label="Forke status"><b>forke<span>*</span></b><em>status</em></a>
     <div class="actions">
       <a class="button" href="mailto:${SUPPORT}?subject=Problem%20with%20Forke">Report a problem</a>
-      <a class="button primary" href="#subscribe" data-open-subscribe>Subscribe to updates</a>
     </div>
   </header>
   <div class="rule"></div>
-  <p class="notice" id="notice" role="status" hidden></p>
 ${body}
   <div class="rule"></div>
   <footer>
     <span id="updated">Checked ${esc(new Date(updated).toISOString().slice(0, 16).replace('T', ' '))} UTC</span>
-    <nav><a href="/history/">Incident history</a><a href="/status.json">status.json</a><a href="https://www.forke.space">forke.space</a><a href="${MAIL}">forke mail</a><a href="mailto:${SUPPORT}">${SUPPORT}</a></nav>
+    <nav><a href="/history/">Incident history</a><a href="/status.json">status.json</a><a href="https://www.forke.space">forke.space</a><a href="mailto:${SUPPORT}">${SUPPORT}</a></nav>
   </footer>
 </div>
-<dialog id="subscribe" aria-labelledby="subscribe-title">
-  <form method="post" action="${MAIL}/api/public/status/subscribe">
-    <button type="button" class="close" data-close aria-label="Close">×</button>
-    <h2 id="subscribe-title">Get status updates</h2>
-    <p>We email you when a Forke service has a problem and again when it is fixed. Nothing else.</p>
-    <div class="field"><input type="email" name="email" required placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="button primary" type="submit">Subscribe</button></div>
-    <p class="msg" aria-live="polite"></p>
-  </form>
-</dialog>
 <script type="module" src="/app.mjs"></script>
 </body>
 </html>
@@ -103,12 +92,11 @@ ${body}
 const home = page({
   path: '/',
   pageId: 'home',
-  title: 'Forke Status: live uptime for Forke and Forke Mail',
-  description: `${statusWord}. Live status and 90-day uptime for forke.space, the Forke dashboard and API, and Forke Mail sending, SMTP, the MCP server, webhooks and email delivery.`,
+  title: 'Forke Status: live uptime for Forke',
+  description: `${statusWord}. Live status and 90-day uptime for forke.space, the Forke dashboard and the Forke API.`,
   body: `  <div id="banner">${renderBanner(data)}</div>
   <main>
     <div id="systems-slot">${renderSystems(data, 0, now)}</div>
-    <div id="mail-slot">${renderMail(data.mail)}</div>
     <div id="incidents-slot">${renderIncidents(data)}</div>
   </main>`,
 })
@@ -117,7 +105,7 @@ const history = page({
   path: '/history/',
   pageId: 'history',
   title: 'Incident history · Forke Status',
-  description: 'Every outage and slowdown on forke.space, the Forke dashboard, the Forke API and Forke Mail over the last 12 months, opened and closed automatically by our checks.',
+  description: 'Every outage and slowdown on forke.space, the Forke dashboard, and the Forke API over the last 12 months, opened and closed automatically by our checks.',
   body: `  <main>
     <h1 class="page-title">Incident history</h1>
     <p class="page-sub">The last 12 months. Incidents open and close on their own when our checks see a problem start and end.</p>
@@ -128,7 +116,7 @@ const history = page({
 
 const llms = `# Forke Status
 
-> Live status of Forke (forke.space, the Forke dashboard and API) and Forke Mail (sending API, broadcasts, workflows, SMTP, the MCP server for AI apps, email events and webhooks). Checked from outside our servers.
+> Live status of Forke (forke.space, the Forke dashboard and the Forke API). Checked from outside our servers.
 
 Current status: ${statusWord} (as of ${updated}).
 
@@ -136,13 +124,12 @@ ${summary.lines.map((l) => `- ${l}`).join('\n')}
 
 ## Pages
 
-- [Current status](${SITE}/): banner, components with 90-day daily uptime, live email delivery numbers and recent incidents.
+- [Current status](${SITE}/): banner, components with 90-day daily uptime and recent incidents.
 - [Incident history](${SITE}/history/): every incident in the last 12 months.
 
 ## Data
 
 - [status.json](${SITE}/status.json): machine-readable status. \`status\` is the overall state (operational, degraded or down), \`components\` holds each component's state and daily check counts, \`incidents\` lists incidents with \`started_at\` and \`resolved_at\`.
-- [Live Forke Mail metrics](${MAIL}/api/public/status): delivery rate, delivery time, bounce and complaint rates and component health, refreshed every minute.
 
 ## Contact
 

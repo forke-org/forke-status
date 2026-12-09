@@ -9,7 +9,6 @@
  */
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
-import tls from 'node:tls'
 
 const DATA = process.argv[2] || 'data/status.json'
 const CONFIG = JSON.parse(await readFile(new URL('./components.json', import.meta.url)))
@@ -19,7 +18,6 @@ const UA = 'ForkeStatus/2.0 (+https://status.forke.space)'
 const DAYS = 366
 const SAMPLES = 288
 const SLOW_MS = 4000
-const RENAMED = { mail: 'mail_api' }
 const RANK = { operational: 0, degraded: 1, down: 2 }
 
 async function probe(url, expect) {
@@ -52,67 +50,9 @@ async function checkerOnline() {
   return results.some((r) => r.status !== 'down')
 }
 
-function probeTLS({ host, port }) {
-  const started = Date.now()
-  return new Promise((resolve) => {
-    const socket = tls.connect({ host, port, servername: host, timeout: 10000 }, () => {
-      const ok = socket.authorized
-      socket.end()
-      resolve({ status: ok ? 'operational' : 'down', ms: Date.now() - started, reason: ok ? '' : 'Certificate not valid' })
-    })
-    socket.on('timeout', () => { socket.destroy(); resolve({ status: 'down', ms: Date.now() - started, reason: 'No response on port ' + port }) })
-    socket.on('error', (err) => resolve({ status: 'down', ms: Date.now() - started, reason: `Connection failed (${err.code || 'error'})` }))
-  })
-}
-
-async function metrics() {
-  try {
-    const res = await fetch(CONFIG.metrics, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15000) })
-    return res.ok ? await res.json() : null
-  } catch {
-    return null
-  }
-}
-
-const LAG_REASON = {
-  transactional: 'Emails waiting longer than usual to send',
-  broadcasts: 'Broadcasts sending slower than usual',
-  workflows: 'Workflow steps running late',
-  webhooks: 'Webhook deliveries delayed',
-  email_events: 'Delivery updates from inbox providers delayed',
-}
-
-async function check(c, mail, mailAPI) {
-  if (c.url) return probeHTTP(c)
-  if (!mail) return mailAPI.status === 'down' ? { status: 'down', reason: 'Forke Mail is not responding', inherited: true } : null
-  const m = (mail.components || []).find((x) => x.id === c.id)
-  if (!m || m.status === 'not_enabled') return { status: 'hidden' }
-  if (c.tls) {
-    const t = await probeTLS(c.tls)
-    if (t.status !== 'operational') return t
-  }
-  return { status: m.status, reason: m.status === 'operational' ? '' : LAG_REASON[c.id] || 'Slower than usual' }
-}
-
-function migrate(data) {
-  if (data.version === 2) return data
-  const next = { version: 2, components: {}, incidents: [] }
-  for (const [oldId, svc] of Object.entries(data.services || {})) {
-    const id = RENAMED[oldId] || oldId
-    const days = {}
-    for (const [k, d] of Object.entries(svc.days || {})) days[k] = { checks: d.checks, operational: d.up, degraded: 0, down: d.checks - d.up, msTotal: d.msTotal || 0 }
-    next.components[id] = { id, days, samples: (svc.samples || []).map((s) => ({ t: s.t, ms: s.ms, status: s.ok ? 'operational' : 'down' })) }
-  }
-  for (const i of data.incidents || []) {
-    const component = RENAMED[i.service] || i.service
-    next.incidents.push({ id: `${component}-${i.startedAt.replace(/[-:]/g, '').slice(0, 13)}`, component, impact: 'down', started_at: i.startedAt, resolved_at: i.resolvedAt || null, reason: i.reason })
-  }
-  return next
-}
-
 let data = {}
 try { data = JSON.parse(await readFile(DATA, 'utf8')) } catch {}
-data = migrate(data)
+if (data.version !== 2) data = { version: 2, components: {}, incidents: [] }
 
 const falseAlarm = (iso) => FALSE_ALARMS.some((prefix) => iso.startsWith(prefix))
 data.incidents = data.incidents.filter((i) => !falseAlarm(i.started_at))
@@ -130,7 +70,6 @@ const before = signature(data)
 
 const now = new Date()
 const day = now.toISOString().slice(0, 10)
-const mail = await metrics()
 const all = CONFIG.groups.flatMap((g) => g.components.map((c) => ({ ...c, group: g.id })))
 const results = {}
 const http = all.filter((c) => c.url)
@@ -140,9 +79,6 @@ if (http.every((c) => results[c.id].status === 'down') && !(await checkerOnline(
   console.log('This runner cannot reach the internet; nothing recorded.')
   process.exit(0)
 }
-for (const c of all) {
-  if (!results[c.id]) results[c.id] = await check(c, mail, results.mail_api)
-}
 
 for (const c of all) {
   const r = results[c.id]
@@ -150,11 +86,6 @@ for (const c of all) {
   Object.assign(comp, { id: c.id, name: c.name, group: c.group, description: c.description })
   const openIncident = data.incidents.find((i) => i.component === c.id && !i.resolved_at)
   if (!r) { comp.status ||= 'unknown'; continue }
-  if (r.status === 'hidden' || (r.inherited && comp.status === 'hidden')) {
-    comp.status = 'hidden'
-    if (openIncident) openIncident.resolved_at = now.toISOString()
-    continue
-  }
   const prev = comp.samples.at(-1)
   comp.samples.push({ t: now.toISOString(), status: r.status, ms: r.ms ?? null })
   comp.samples = comp.samples.slice(-SAMPLES)
@@ -168,7 +99,7 @@ for (const c of all) {
 
   const open = openIncident
   const bad = r.status !== 'operational'
-  const confirmed = prev && prev.status !== 'operational' && !r.inherited
+  const confirmed = prev && prev.status !== 'operational'
   if (bad && !open && confirmed) {
     data.incidents.unshift({ id: `${c.id}-${now.toISOString().replace(/[-:]/g, '').slice(0, 13)}`, component: c.id, name: c.name, impact: r.status, started_at: now.toISOString(), resolved_at: null, reason: r.reason })
   }
@@ -179,12 +110,12 @@ for (const c of all) {
 const names = Object.fromEntries(all.map((c) => [c.id, c.name]))
 const cutoff = new Date(now - DAYS * 86400000).toISOString()
 data.incidents = data.incidents
-  .filter((i) => i.started_at >= cutoff)
+  .filter((i) => i.started_at >= cutoff && names[i.component])
   .map((i) => ({ ...i, name: names[i.component] || i.name || i.component, title: NOTES[i.id]?.title || '', note: NOTES[i.id]?.note || '' }))
   .slice(0, 500)
 data.groups = CONFIG.groups.map((g) => ({ id: g.id, name: g.name, description: g.description, components: g.components.map((c) => c.id) }))
 for (const id of Object.keys(data.components)) if (!names[id]) delete data.components[id]
-if (mail) data.mail = { windows: mail.windows, queue: mail.queue, limits: mail.limits, infrastructure: mail.infrastructure, generated_at: mail.generated_at }
+delete data.mail
 const visible = Object.values(data.components).filter((c) => RANK[c.status] != null)
 data.status = visible.reduce((s, c) => (RANK[c.status] > RANK[s] ? c.status : s), 'operational')
 data.updatedAt = now.toISOString()
