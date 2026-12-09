@@ -9,7 +9,6 @@
  */
 
 export const SITE = 'https://status.forke.space'
-export const MAIL = 'https://mail.forke.space'
 export const SUPPORT = 'support@forke.space'
 const RANK = { operational: 0, degraded: 1, down: 2 }
 const LABEL = { operational: 'Operational', degraded: 'Degraded', down: 'Outage', unknown: 'No data' }
@@ -18,7 +17,6 @@ const WINDOW = 90
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const pct = (v, digits = 2) => v == null ? '—' : `${(v * 100).toFixed(digits).replace(/\.?0+$/, '')}%`
-const secs = (v) => v == null ? '—' : v < 60 ? `${v.toFixed(1)}s` : `${(v / 60).toFixed(1)}m`
 const dayKey = (d) => d.toISOString().slice(0, 10)
 const fmtDay = (key) => new Date(key + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const fmtMonth = (d) => d.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -125,24 +123,6 @@ export function renderSystems(data, offset = 0, now = new Date()) {
     <div class="range"><button type="button" class="nav" data-shift="1" aria-label="Earlier months"${canPrev ? '' : ' disabled'}>‹</button><span>${fmtMonth(new Date(end - (WINDOW - 1) * DAY))} – ${fmtMonth(end)}</span><button type="button" class="nav" data-shift="-1" aria-label="Later months"${offset ? '' : ' disabled'}>›</button></div></div>
     ${groups || '<p class="empty">No checks yet.</p>'}
     <div class="legend"><span>${fmtDay(keys[0])}</span><span class="keys"><i class="operational"></i>Operational<i class="degraded"></i>Degraded<i class="down"></i>Outage<i class="none"></i>No data</span><span>${offset ? fmtDay(keys.at(-1)) : 'Today'}</span></div></section>`
-}
-
-export const DEFAULT_MAIL_WINDOW = '30d'
-
-export function renderMail(m, win = DEFAULT_MAIL_WINDOW) {
-  if (!m?.windows) return ''
-  const w = m.windows[win]
-  const lim = m.limits || {}
-  const btn = (k, label) => `<button type="button" data-window="${k}" aria-pressed="${k === win}"${m.windows[k] ? '' : ' disabled'}>${label}</button>`
-  return `<section class="card" id="mail"><div class="card-head"><div><h2>Email delivery</h2><p>Every email sent through Forke Mail, across all accounts, through ${esc(m.infrastructure || 'Amazon SES')}</p></div>
-    <div class="seg">${btn('24h', '24 hours')}${btn('30d', '30 days')}${btn('90d', '90 days')}${btn('all', 'All time')}</div></div>
-    <div class="card-body">${w ? `<div class="grid">
-      <div class="stat"><span>Delivered ${info('Share of sent emails the recipient’s mail server accepted.')}</span><b>${pct(w.delivery_rate)}</b><small>${(w.delivered ?? 0).toLocaleString('en-US')} of ${(w.sent ?? 0).toLocaleString('en-US')} sent</small></div>
-      <div class="stat"><span>Typical delivery ${info('Time from handing the email to Amazon SES until the recipient’s server accepts it.')}</span><b>${secs(w.delivery_seconds_p50)}</b><small>95% within ${secs(w.delivery_seconds_p95)}</small></div>
-      <div class="stat"><span>Bounce rate ${info('Emails rejected because the address does not exist or cannot receive mail.')}</span><b>${pct(w.bounce_rate)}</b><small>Sending pauses at ${pct(lim.max_bounce_rate, 1)}</small></div>
-      <div class="stat"><span>Spam complaints ${info('Recipients who pressed “report spam”.')}</span><b>${pct(w.complaint_rate, 3)}</b><small>Sending pauses at ${pct(lim.max_complaint_rate, 1)}</small></div>
-    </div>` : '<p class="empty">Delivery metrics are unavailable for this period.</p>'}
-    <p class="note">Waiting to send right now: <b>${(m.queue?.transactional_queued ?? 0).toLocaleString('en-US')}</b> transactional and <b>${(m.queue?.broadcast_pending ?? 0).toLocaleString('en-US')}</b> broadcast emails.</p></div></section>`
 }
 
 function incidentItem(i) {
